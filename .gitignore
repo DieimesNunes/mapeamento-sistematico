@@ -1,0 +1,26 @@
+
+# Ambiente virtual Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Credenciais e chaves de API
+.env
+.env.*
+!.env.example
+
+# Artigos científicos
+artigos/*
+*.pdf
+
+# Dados e resultados da pesquisa
+dados/*
+resultados/*
+
+# Configurações locais
+.vscode/
+
+# Arquivos do sistema
+.DS_Store
+Thumbs.db
