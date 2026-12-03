@@ -15,15 +15,33 @@ mapeamento-sistematico/
 │   ├── triagem_v1.txt             # Prompt original
 │   ├── triagem_v2.txt             # Regras de consistência CI/CE
 │   ├── triagem_v3.txt             # Quatro critérios de inclusão
+│   ├── triagem_v4.txt             # Critérios e escala Likert da execução no Codex
 │   └── extracao_v1.txt            # Planejado
 ├── resultados/                    # Arquivos gerados (não versionados)
+│   ├── openalex_completo/
+│   │   └── registros_com_resumos.csv       # Base de entrada da V4
+│   ├── triagem_codex_v4/
+│   │   ├── lotes/                 # Diretórios 001 a 014
+│   │   │   └── 008/               # Exemplo de lote
+│   │   │       ├── entrada.jsonl
+│   │   │       └── avaliacoes/    # Um <id_publicacao>.json por publicação avaliada
+│   │   ├── manifesto.json
+│   │   ├── prompt_utilizado.txt
+│   │   ├── auditoria_triagem.jsonl
+│   │   ├── observacoes_metadados.json
+│   │   ├── relatorio_triagem.json
+│   │   ├── triagem_v4.csv
+│   │   └── avaliacao_humana.csv
+│   └── …                          # Saídas das etapas anteriores descritas abaixo
 ├── scripts/
 │   ├── 01_consolidar.py
 │   ├── 02_deduplicar.py
 │   ├── 02b_recuperar_resumos.py    # Crossref
 │   ├── 02c_recuperar_openalex.py  # OpenAlex
 │   ├── 03_triagem.py              # Versão 1.4.0
-│   └── 04_extracao.py             # A implementar
+│   ├── 04_extracao.py             # A implementar
+│   ├── v4_avaliacoes.py           # Validação e gravação das respostas por publicação
+│   └── v4_consolidar.py           # Conferência da auditoria e reconstrução do CSV V4
 ├── .gitignore
 ├── requirements.txt
 └── README.md
@@ -181,9 +199,9 @@ Base preparada para triagem: `resultados/openalex_completo/registros_com_resumos
 
 A aptidão técnica para envio não implica confirmação da qualidade do resumo nem elegibilidade científica. Registros sem resumo permanecem na pesquisa para revisão humana.
 
-## 7. Triagem assistida por LLM
+## 7. Triagem assistida por LLM com o prompt V3
 
-O script `03_triagem.py` (versão 1.4.0) oferece suporte a Gemini, Groq e OpenAI. O prompt atual é `prompts/triagem_v3.txt`; as versões anteriores são preservadas como histórico experimental.
+O script `03_triagem.py` (versão 1.4.0) oferece suporte a Gemini, Groq e OpenAI. Os pilotos e a preparação descritos nesta seção utilizam `prompts/triagem_v3.txt`. A seção 8 documenta a execução da V4 no Codex.
 
 A arquitetura separa três responsabilidades:
 
@@ -237,7 +255,7 @@ python scripts/03_triagem.py \
   --orcamento-usd 1.00
 ```
 
-Sem `--executar` e `--autorizar-envio`, nenhuma consulta à API é realizada. A preparação local foi concluída em 01/12/2026, com 1.267 registros pendentes e 187 sem resumo utilizável, sem consumo de tokens. A execução integral ainda não foi realizada.
+Sem `--executar` e `--autorizar-envio`, nenhuma consulta à API é realizada. No encerramento da preparação local em 01/12/2026, a execução integral via API ainda estava pendente. Havia 1.267 registros pendentes e 187 sem resumo utilizável, sem consumo de tokens nessa preparação.
 
 Para futura execução, revisar o plano metodológico, a permissão de envio dos títulos e resumos, o orçamento e as cotas. Utilizar a variável de ambiente `OPENAI_API_KEY`, sem registrar a chave no código, nos logs ou no Git. A inclusão explícita de `--executar` e `--autorizar-envio` habilita consultas externas pagas. O modo de triagem completa permanece assistido, sem exclusão automática.
 
@@ -256,11 +274,74 @@ python scripts/03_triagem.py --help
 | `relatorio_triagem.json` | Contagens, status, tokens e, quando aplicável, custo estimado |
 | `auditoria_triagem.jsonl` | Histórico das tentativas de consulta, quando realizadas |
 
-## 8. Próximas etapas
+## 8. Triagem V4 concluída em 03/12/2026
+
+A triagem preliminar cobriu os **1.454 registros** da base após a recuperação de resumos. A avaliação foi realizada em sessões interativas do Codex com **GPT-6.2 Astra e esforço de raciocínio alto**, sem chamadas à API programática paga. O manifesto registra a configuração informada pelo pesquisador no início e a conferência do modelo e do esforço nos metadados de sessão durante a retomada.
+
+### Critérios e regra de decisão
+
+Cada publicação foi avaliada exclusivamente pelo título, por `resumo_para_triagem` e pelas palavras-chave disponíveis. O [prompt V4](prompts/triagem_v4.txt) pede uma nota independente, uma justificativa em português e um trecho literal no idioma da fonte para cada critério.
+
+| Critério | O que se avalia |
+|---|---|
+| CI1 | Ensino e/ou aprendizagem de programação. |
+| CI2 | Uso de chatbot ou agente com interação conversacional com estudantes e/ou professores em contexto educacional. É preciso identificar a interação para além da menção a uma LLM ou a feedback automatizado. |
+| CI3 | Identificação de dificuldades de aprendizagem e/ou fornecimento de feedback pedagógico. Basta que uma das duas funções esteja presente. |
+| CI4 | Investigação primária empírica que produz evidências originais, por exemplo, por entrevistas, observações, questionários ou experimentos. Para um estudo de ferramenta, é preciso identificar evidência de investigação empírica. |
+
+A escala Likert tem sete pontos. **1** corresponde a “discordo totalmente”, **2** a “discordo”, **3** a “discordo parcialmente”, **4** a “neutro”, **5** a “concordo parcialmente”, **6** a “concordo” e **7** a “concordo totalmente”. Usa-se 4 quando o material é insuficiente para firmar uma posição. A justificativa descreve a lacuna e o código do critério fica registrado em `criterios_insuficientes`.
+
+| Decisão preliminar ou status | Regra da V4 | Publicações |
+|---|---|---:|
+| `SELECIONADO` | Os quatro critérios receberam nota 6 ou 7. | 102 |
+| `PROVAVELMENTE_EXCLUIDO` | Casos intermediários encaminhados à revisão. A menor nota é 4 ou 5. | 185 |
+| `EXCLUIDO` | Pelo menos um critério recebeu nota de 1 a 3, sustentada por evidência de não atendimento. | 980 |
+| `SEM_RESUMO_UTILIZAVEL` | Campo de resumo vazio ou com marcador de ausência previsto no manifesto. Notas e decisão ficam em branco. | 187 |
+
+As três decisões somam **1.267 publicações avaliadas**. O consolidado inclui também os 187 registros sem resumo utilizável. O relatório final apresenta a distribuição das notas de cada critério.
+
+### Lotes, auditoria e retomada
+
+Os registros com resumo utilizável seguiram a ordem da base em **14 lotes**. O primeiro continha 20 publicações, os lotes 002 a 013 continham 100 cada e o último continha 47. A leitura foi subdividida em grupos de até dez publicações. O histórico do manifesto registra uma etapa com agentes do Codex trabalhando em paralelo, que acrescentou 328 avaliações às 919 já existentes. A retomada final preservou as 1.247 avaliações válidas e processou os 20 IDs pendentes do lote 008.
+
+- [v4_avaliacoes.py](scripts/v4_avaliacoes.py) recebe o número do lote e um JSONL de respostas já produzidas no Codex. Confere os hashes do lote e do prompt, valida as quatro notas, a decisão, as justificativas e a presença literal das citações. Grava um JSON por publicação. Um bloqueio exclusivo coordena as gravações concorrentes. Na retomada, o script confere o hash dos arquivos já validados e recupera tentativas em aberto a partir da mesma resposta.
+- `auditoria_triagem.jsonl` associa cada resposta original a um ID de publicação, lote, identificador de tentativa e data em UTC. O evento `VALIDADO` registra o SHA-256 do arquivo individual. O histórico também preserva uma tentativa rejeitada como `ERRO_VALIDACAO`.
+- [v4_consolidar.py](scripts/v4_consolidar.py) reconcilia a base, as entradas dos lotes, as respostas aceitas na auditoria e os arquivos individuais. Confere a unicidade dos IDs, o desfecho das tentativas, a cobertura dos lotes e os hashes do histórico. Reconstrói o CSV na ordem das publicações avaliadas e acrescenta ao final os registros sem resumo utilizável.
+
+O fechamento confirmou **5.068 evidências literais** (quatro por publicação avaliada), zero identificadores duplicados e zero divergências entre notas e decisões. Na conferência das últimas 20 publicações, as 80 citações também foram confrontadas com os campos indicados na base original e com as justificativas exportadas.
+
+### Limitações e avaliação humana
+
+A conferência técnica confirma que a citação existe no campo indicado e que a decisão segue as notas. A adequação da citação ao critério, a interpretação da nota e a elegibilidade científica exigem julgamento humano. O filtro de resumos aceita campos preenchidos que podem conter texto editorial ou fragmentos. As ocorrências identificadas estão em `observacoes_metadados.json`, inclusive um caso de divergência temática entre título e resumo. O relatório registra também seis pares com título normalizado idêntico para revisão.
+
+O arquivo `avaliacao_humana.csv` reúne os metadados das **1.267 publicações avaliadas**, com os campos de avaliação humana em branco. A revisão independente e a análise posterior do texto completo continuam pendentes. Os 187 registros sem resumo permanecem no consolidado para apreciação do pesquisador. A obrigatoriedade de CI4, a exigência de concordância nos quatro critérios e o tratamento das notas intermediárias continuam sujeitos à confirmação com o orientador.
+
+### Como reproduzir a consolidação
+
+Use Python 3 em Linux ou WSL e execute os comandos na raiz do projeto. Os dois scripts usam a biblioteca padrão, incluindo `fcntl` para o bloqueio. Como os resultados são locais, restaure a base `resultados/openalex_completo/registros_com_resumos.csv` e a pasta arquivada `resultados/triagem_codex_v4/` nos caminhos da árvore acima. Preserve o prompt versionado, sua cópia utilizada, o manifesto com o histórico, a auditoria, as entradas e avaliações dos 14 lotes, as observações de metadados, o CSV consolidado e o relatório final. O script usa o CSV e o relatório arquivados para conferir os hashes do fechamento.
+
+Para validar os arquivos existentes, execute o modo padrão. A saída esperada informa 1.267 avaliados, a lista de pendentes vazia e 187 sem resumo.
+
+```bash
+python3 scripts/v4_consolidar.py
+```
+
+Para reconstruir o CSV a partir das respostas preservadas e conferir o resultado byte a byte, escolha um nome de saída que ainda não exista. O comando `cmp` termina com código zero quando os arquivos são idênticos.
+
+```bash
+python3 scripts/v4_consolidar.py --exportar resultados/triagem_v4_reproduzida.csv
+cmp resultados/triagem_codex_v4/triagem_v4.csv resultados/triagem_v4_reproduzida.csv
+```
+
+O SHA-256 do CSV desta execução é `85e7baf1accf62964b98ecadc5e3b1d06abfa6996f7577a8bc48a7dabc9387e7`. A opção `--finalizar` serve para gravar o CSV, o relatório e o manifesto quando todas as avaliações de uma execução em andamento já foram validadas. Para reproduzir a execução concluída, bastam a validação e a exportação acima.
+
+Os scripts operam em arquivos locais e dispensam credenciais. O caminho absoluto `/tmp/triagem_reproduzida.csv` aparece apenas em um exemplo de uso de `--exportar`. Nos caminhos operacionais, os arquivos transitórios são criados na pasta de destino durante a gravação. A reprodução usa os artefatos preservados e dispensa arquivos temporários de sessões anteriores.
+
+## 9. Próximas etapas
 
 1. Revisar possíveis duplicatas e consolidar a estratégia definitiva de busca.
 2. Realizar avaliação humana independente, com amostra apropriada e critérios acordados com o orientador.
-3. Executar a triagem completa assistida e revisar as classificações, respostas inválidas e registros sem resumo.
+3. Revisar as classificações preliminares da V4, as ocorrências de metadados e os registros sem resumo.
 4. Comparar os modelos e analisar os resultados experimentais, preservando o histórico dos pilotos.
 5. Avaliar a elegibilidade pelo texto completo.
 6. Implementar a extração dos dados dos estudos selecionados e sintetizar os resultados.
