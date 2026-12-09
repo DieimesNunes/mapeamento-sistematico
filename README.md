@@ -11,12 +11,13 @@ mapeamento-sistematico/
 ├── artigos/                       # PDFs locais (não versionados)
 ├── dados/
 │   └── Chatbots.xlsx              # Exportação original do Google Planilhas
+├── protocolo_extracao_v1.md        # Instrumento de extração pelo texto completo
 ├── prompts/
 │   ├── triagem_v1.txt             # Prompt original
 │   ├── triagem_v2.txt             # Regras de consistência CI/CE
 │   ├── triagem_v3.txt             # Quatro critérios de inclusão
 │   ├── triagem_v4.txt             # Critérios e escala Likert da execução no Codex
-│   └── extracao_v1.txt            # Planejado
+│   └── extracao_v1.txt            # Instruções de leitura e saída JSON por publicação
 ├── resultados/                    # Arquivos gerados (não versionados)
 │   ├── openalex_completo/
 │   │   └── registros_com_resumos.csv       # Base de entrada da V4
@@ -32,6 +33,15 @@ mapeamento-sistematico/
 │   │   ├── relatorio_triagem.json
 │   │   ├── triagem_v4.csv
 │   │   └── avaliacao_humana.csv
+│   ├── piloto_extracao_v1/        # individuais/PUBxxxxx.json e consolidado.csv do piloto
+│   ├── extracao_completa_v1/
+│   │   ├── individuais/           # JSONs dos quatro lotes em escala
+│   │   └── lote_01/ … lote_04/    # manifesto.json, publicacoes.csv e relatorio.md por lote
+│   ├── controle_extracao_v1/      # Validação técnica separada do piloto e da escala
+│   │   ├── confirmacoes_bibliograficas.csv
+│   │   ├── piloto/
+│   │   └── escala/                # Inclui textos/PUBxxxxx/{texto.txt,metadados.json}
+│   ├── consolidacao_extracao_v1/  # Uma pasta por execução, identificada em UTC
 │   └── …                          # Saídas das etapas anteriores descritas abaixo
 ├── scripts/
 │   ├── 01_consolidar.py
@@ -39,7 +49,8 @@ mapeamento-sistematico/
 │   ├── 02b_recuperar_resumos.py    # Crossref
 │   ├── 02c_recuperar_openalex.py  # OpenAlex
 │   ├── 03_triagem.py              # Versão 1.4.0
-│   ├── 04_extracao.py             # A implementar
+│   ├── 04_extracao.py             # V1.1.0 — listagem, preparação e validação
+│   ├── 05_consolidacao_extracao.py # V1.0.0 — consolidação técnica do piloto e da escala
 │   ├── v4_avaliacoes.py           # Validação e gravação das respostas por publicação
 │   └── v4_consolidar.py           # Conferência da auditoria e reconstrução do CSV V4
 ├── .gitignore
@@ -314,7 +325,7 @@ O fechamento confirmou **5.068 evidências literais** (quatro por publicação a
 
 A conferência técnica confirma que a citação existe no campo indicado e que a decisão segue as notas. A adequação da citação ao critério, a interpretação da nota e a elegibilidade científica exigem julgamento humano. O filtro de resumos aceita campos preenchidos que podem conter texto editorial ou fragmentos. As ocorrências identificadas estão em `observacoes_metadados.json`, inclusive um caso de divergência temática entre título e resumo. O relatório registra também seis pares com título normalizado idêntico para revisão.
 
-O arquivo `avaliacao_humana.csv` reúne os metadados das **1.267 publicações avaliadas**, com os campos de avaliação humana em branco. A revisão independente e a análise posterior do texto completo continuam pendentes. Os 187 registros sem resumo permanecem no consolidado para apreciação do pesquisador. A obrigatoriedade de CI4, a exigência de concordância nos quatro critérios e o tratamento das notas intermediárias continuam sujeitos à confirmação com o orientador.
+O arquivo `avaliacao_humana.csv` reúne os metadados das **1.267 publicações avaliadas**, com os campos de avaliação humana em branco. A revisão humana independente continua pendente. A seção 9 apresenta a avaliação preliminar posterior pelo texto completo. Os 187 registros sem resumo permanecem no consolidado para apreciação do pesquisador. A obrigatoriedade de CI4, a exigência de concordância nos quatro critérios e o tratamento das notas intermediárias continuam sujeitos à confirmação com o orientador.
 
 ### Como reproduzir a consolidação
 
@@ -337,13 +348,99 @@ O SHA-256 do CSV desta execução é `85e7baf1accf62964b98ecadc5e3b1d06abfa6996f
 
 Os scripts operam em arquivos locais e dispensam credenciais. O caminho absoluto `/tmp/triagem_reproduzida.csv` aparece apenas em um exemplo de uso de `--exportar`. Nos caminhos operacionais, os arquivos transitórios são criados na pasta de destino durante a gravação. A reprodução usa os artefatos preservados e dispensa arquivos temporários de sessões anteriores.
 
-## 9. Próximas etapas
+## 9. Extração V1 pelo texto completo
+
+### Resultados preliminares em 09/12/2026
+
+Dos **102 candidatos** selecionados na triagem V4, **87** tiveram o texto completo analisado. Os 15 restantes aguardam obtenção do texto. A tabela reúne o piloto e os quatro lotes em escala, contando cada publicação uma única vez. [Relatório da consolidação de 09/12/2026](resultados/consolidacao_extracao_v1/20261209T095129455285Z/relatorio_consolidacao.json)
+
+| Indicador | Quantidade |
+|---|---:|
+| Candidatos da triagem V4 | 102 |
+| Publicações analisadas pelo texto completo | 87 |
+| Preliminarmente elegíveis | 68 (5 do piloto e 63 da escala) |
+| Com elegibilidade incerta | 14 |
+| Preliminarmente não elegíveis | 5 |
+| Textos completos não obtidos | 15 |
+| Páginas dos textos analisados | 1.076 |
+| Registros de extração | 3.041 |
+| Ocorrências de evidências nos critérios e nos achados | 5.509 |
+| Pendências técnicas registradas na validação | 0 |
+
+As três decisões de elegibilidade somam 87. Os 19 casos incertos ou preliminarmente não elegíveis têm avaliação de critérios e aguardam revisão antes da extração dos campos. Um trecho citado em mais de um critério ou achado conta uma vez por ocorrência. [Decisões e evidências por critério](resultados/consolidacao_extracao_v1/20261209T095129455285Z/elegibilidade_preliminar.csv)
+
+**A avaliação científica humana está pendente.** A validação automatizada confere a estrutura, a consistência das notas com a decisão e a presença do trecho na página indicada. Cabe ao pesquisador julgar se o trecho, lido em contexto, sustenta o achado, resolver ambiguidades e decidir a inclusão definitiva. Os cinco artigos do piloto integram os totais com a marca `REVISAR_REUSO_PILOTO` e requerem revisão antes do reaproveitamento definitivo.
+
+### Instrumentos e campos
+
+O protocolo define a publicação como unidade bibliográfica e vincula **38 campos a cinco questões de pesquisa**. O prompt orienta a leitura de um artigo por vez, incluindo tabelas e figuras, e especifica como registrar evidências, ausências e incertezas. A elegibilidade é reavaliada com os critérios CI1–CI4 e a escala de 1 a 7 da seção 8, agora com evidência do texto completo. [Protocolo V1](protocolo_extracao_v1.md) · [Prompt de extração V1](prompts/extracao_v1.txt) · [Critérios V4](prompts/triagem_v4.txt)
+
+| Questão | Campos do protocolo |
+|---|---|
+| QP1 — Características dos chatbots (8) | `nome_chatbot`, `arquitetura`, `tecnologias`, `modelo_linguagem`, `linguagem_programacao`, `interface_interacao`, `ambiente_utilizacao`, `artefatos_codigo` |
+| QP2 — Identificação de dificuldades de aprendizagem (7) | `identifica_dificuldades`, `tipo_dificuldade`, `conceito_programacao`, `erro_observado`, `misconception`, `mecanismo_identificacao`, `dados_diagnostico` |
+| QP3 — Feedback pedagógico (6) | `fornece_feedback`, `tipo_feedback`, `estrategia_pedagogica`, `momento_feedback`, `mecanismo_geracao`, `entrega_solucao` |
+| QP4 — Personalização pelo contexto e histórico (6) | `personalizacao`, `contexto_atual`, `historico_sessao`, `historico_longitudinal`, `perfil_estudante`, `mecanismo_adaptacao` |
+| QP5 — Avaliação e resultados educacionais (11) | `nivel_educacional`, `contexto_educacional`, `participantes`, `metodo_investigacao`, `grupo_comparacao`, `duracao_intervencao`, `instrumentos`, `metricas`, `resultados`, `dimensao_resultado`, `limitacoes` |
+
+Um erro observado pode ser registrado sem atribuir ao estudante uma concepção equivocada. O uso do contexto atual, do histórico da sessão e do histórico entre sessões exige evidências próprias. Na QP5, a extração distingue aprendizagem, percepção de usabilidade e desempenho técnico.
+
+### Registros, manifestos e retomada
+
+Cada `individuais/PUBxxxxx.json` identifica a publicação e reúne bibliografia, proveniência, elegibilidade pelo texto completo (notas, justificativas e evidências de CI1–CI4), situação da extração, achados e pendências. O campo `elegibilidade_humana` permanece `PENDENTE`. Os casos preliminarmente elegíveis cobrem os 38 campos e podem ter vários achados para um mesmo campo quando variam as ferramentas, avaliações ou condições.
+
+Cada achado tem identificador, QP, campo, valor, estado, observação e, quando pertinentes, vínculos a `id_chatbot` e `id_avaliacao`. Os estados previstos são `REPORTADO`, `NAO_EXPLICITO` (ausência afirmada pelo artigo), `NAO_REPORTADO`, `NAO_APLICAVEL` e `INCERTO`. As evidências registram o trecho literal no idioma original, a página do PDF contada a partir de 1, a página impressa quando disponível e a localização no texto, tabela ou figura.
+
+Os manifestos fixam a composição de cada lote, as páginas, os hashes SHA-256 dos PDFs, dos textos preparados e dos instrumentos, além do modelo e do esforço de raciocínio. O procedimento sequencial documentado nos lotes 02 a 04 utilizou o agente principal do Codex com **GPT-6.2 Astra e raciocínio alto**. O agente consultou o texto preparado e, quando necessário, o PDF original. Salvou o JSON de cada publicação antes de passar à seguinte. O arquivo `publicacoes.csv` sintetiza as decisões por ID e `relatorio.md` registra resultados e questões para revisão. [Relatório do Lote 02](resultados/extracao_completa_v1/lote_02/relatorio.md) · [Manifesto do Lote 04](resultados/extracao_completa_v1/lote_04/manifesto.json)
+
+Para retomar um lote, compare os IDs do manifesto com os JSONs individuais e confira os hashes das entradas e dos resultados já salvos. Processe apenas os IDs pendentes. Ao terminar, confira novamente os hashes dos resultados anteriores e valide o conjunto. A última retomada processou sete IDs e confirmou a preservação de 80 JSONs, incluindo os cinco do piloto. [Registro de preservação](resultados/extracao_completa_v1/lote_04/preservacao_retomada.json)
+
+### Reprodução da preparação e da validação técnica
+
+Execute os comandos na raiz do projeto, com o ambiente Python ativo e o executável `pdftotext` do Poppler no `PATH`. A preparação usa a base local `resultados/triagem_codex_v4/triagem_v4.csv`, os três instrumentos e os PDFs em `artigos/`, identificados como `PUBxxxxx.pdf`. Para reproduzir o fechamento, restaure também os JSONs individuais do piloto e da escala e o arquivo de confirmações bibliográficas vinculado aos hashes dos PDFs.
+
+```bash
+python scripts/04_extracao.py listar
+python scripts/04_extracao.py preparar
+```
+
+- **`listar`** cruza os IDs selecionados na V4 com os PDFs locais e grava `lista_aquisicao.csv` com a situação de obtenção.
+- **`preparar`** extrai o texto por página e grava `texto.txt` e `metadados.json` em `escala/textos/PUBxxxxx/`. O metadado inclui hashes e páginas sem texto. A opção `--limite 20` limita a preparação a 20 PDFs novos por execução. O script pula os IDs com JSON individual, preserva o piloto e reutiliza preparações cujos hashes conferem. Mudanças nas entradas são sinalizadas para revisão.
+
+Para conferir os resultados individuais arquivados, execute as duas validações locais. Os comandos regeneram os arquivos técnicos em `resultados/controle_extracao_v1/piloto/` e `escala/`.
+
+```bash
+python scripts/04_extracao.py validar --piloto
+python scripts/04_extracao.py validar
+```
+
+**`validar`** confere identidade bibliográfica, hashes, IDs, notas, cobertura dos campos, estados e literalidade das evidências na página indicada. A V1.1.0 aceita confirmações bibliográficas manuais vinculadas ao PDF para divergências de identificação e registra seu uso em `auditoria_bibliografica.json`. Cada validação gera `controle.csv` por publicação, `consolidado_tecnico.csv` por achado, `QP1.csv` a `QP5.csv` e `relatorio_tecnico.json` com contagens e pendências. [Script de extração V1.1.0](scripts/04_extracao.py)
+
+### Consolidação do piloto e dos quatro lotes
+
+Para reproduzir a consolidação a partir dos JSONs preservados, basta executar o comando abaixo. O script V1.0.0 já chama as duas validações antes de reunir os resultados. Reconcilia os controles e achados com os JSONs por identificador, verifica os hashes e a proveniência e incorpora o piloto uma única vez. Cada execução grava uma nova pasta em `resultados/consolidacao_extracao_v1/<instante_UTC>/`. [Script de consolidação V1.0.0](scripts/05_consolidacao_extracao.py)
+
+```bash
+python scripts/05_consolidacao_extracao.py
+```
+
+| Arquivo da consolidação | Unidade e conteúdo |
+|---|---|
+| `controle_consolidado.csv` | Uma linha por candidato, com situação, origem, condição de reuso e decisão humana pendente. |
+| `elegibilidade_preliminar.csv` | Uma linha por critério e publicação analisada, com nota, justificativa, evidências e decisão preliminar. |
+| `consolidado_preliminar.csv` | Uma linha por achado de extração, vinculada à publicação, com estado, valor e evidências. |
+| `QP1.csv` a `QP5.csv` | Os mesmos achados, separados por questão de pesquisa. |
+| `relatorio_consolidacao.json` | Data UTC, totais, distribuição por QP e estado e hashes SHA-256 da base, dos instrumentos e das entradas. |
+
+Esses comandos reproduzem as operações técnicas sobre arquivos locais, sem chamadas à LLM. Uma nova leitura científica pelo modelo pode produzir interpretações diferentes. Para conferir a execução documentada, use os JSONs preservados e os hashes do relatório correspondente.
+
+## 10. Próximas etapas
 
 1. Revisar possíveis duplicatas e consolidar a estratégia definitiva de busca.
 2. Realizar avaliação humana independente, com amostra apropriada e critérios acordados com o orientador.
 3. Revisar as classificações preliminares da V4, as ocorrências de metadados e os registros sem resumo.
 4. Comparar os modelos e analisar os resultados experimentais, preservando o histórico dos pilotos.
-5. Avaliar a elegibilidade pelo texto completo.
-6. Implementar a extração dos dados dos estudos selecionados e sintetizar os resultados.
+5. Acompanhar a obtenção dos 15 textos completos pendentes e avaliar sua elegibilidade quando disponíveis.
+6. Revisar as decisões pelo texto completo, as evidências e os cinco artigos do piloto antes da seleção definitiva e da síntese por questão de pesquisa.
 
 Nenhum artigo será excluído exclusivamente pela classificação da LLM ou pela ausência de resumo. A estratégia e os critérios finais devem ser discutidos com o orientador.
